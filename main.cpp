@@ -1,14 +1,14 @@
 #include <string>
 #include <limits>
-#include <stdexcept>
 #include "Graph.h"
+#define NOMINMAX
+#include <windows.h>
 
 void clearInput() {
     std::cin.clear();
     std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
 }
 
-#include <windows.h>
 int main() {
     SetConsoleCP(1251);
     SetConsoleOutputCP(1251);
@@ -76,11 +76,6 @@ int main() {
     try {
         gr = Graph(static_cast<int>(tempVert.size()), tempVert);
         gr.sorted();
-
-        if (!gr.test_edg()) {
-            throw std::runtime_error("Граф получился некорректным");
-        }
-
         gr.print();
     }
     catch (const std::exception& e) {
