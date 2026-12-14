@@ -1,0 +1,19 @@
+# Папки сборки
+bin/
+obj/
+build/
+out/
+x64/
+Debug/
+Release/
+
+# Файлы Visual Studio
+*.user
+*.suo
+.vs/
+*.pdb
+*.ilk
+
+# Системный мусор
+.DS_Store
+Thumbs.db
