@@ -1,42 +1,46 @@
 #include "Graph.h"
-#include <algorithm>
 
 namespace {
 	//Сравниваем пару целиком: сначала номер соседа, потом вес. 
 	//Так параллельные рёбра лежат в предсказуемом порядке
-	bool first_less(const std::pair<int, double>& d1, const std::pair<int, double>& d2) {
-		return d1 < d2;
+	bool first_less(const Edge& a, const Edge& b) {
+		if (a.to != b.to) return a.to < b.to;
+		return a.weight < b.weight;
 	}
 	bool num_less(const Vertex& d1, const Vertex& d2) {
 		return d1.Num() < d2.Num();
 	}
+
+	// Эталонная пропускная способность по типу дороги (авто/ч).
+	// default (вне 1..4) = 1.0 — вес считается готовым коэффициентом
+	double capacityByType(int roadType) {
+		switch (roadType) {
+		case 1: return 100.0;  // просёлочная дорога
+		case 2: return 500.0;  // местная / простая междугородняя
+		case 3: return 1000.0; // трасса (магистраль)
+		case 4: return 1800.0; // трасса федерального значения
+		default: return 1.0;
+		}
+	}
+
+	int classifyStatus(double z) {
+		if (z < 0.30) return 0;
+		if (z < 0.50) return 1;
+		if (z < 0.70) return 2;
+		if (z < 0.90) return 3;
+		return 4;
+	}
 }
+
 
 void Vertex::group() {
 	std::sort(connect.begin(), connect.end(), first_less);
-}
-void Vertex::addEdge(int to, double weight) {
-	if (to < 0) throw std::invalid_argument("Номер вершины-соседа не может быть отрицательным");
-	if (to == num) throw std::invalid_argument("Петли запрещены");
-	if (weight < 0) throw std::invalid_argument("Загруженность(вес) не может быть отрицательной");
-	//Проверку "ребро уже существует" исключаем - возможно существование скольки угодно дорог между н.п
-	connect.emplace_back(to, weight);
-}
-
-bool Vertex::test_num() const {
-	return Num() >= 0;
-}
-bool Vertex::isolated() const {
-	return connect.empty();
-}
-bool Vertex::isValid() const {
-	return num >= 0;
 }
 
 Graph::Graph(int vertex, const std::vector<Vertex>& verts) {
 	if (vertex < 0) throw std::invalid_argument("Количество вершин не может быть отрицательным");
 
-	// Вершины с одинаковыми номерами недопустимы
+	//Вершины с одинаковыми номерами недопустимы
 	std::vector<int> nums;
 	nums.reserve(verts.size());
 	for (const auto& vert : verts) nums.push_back(vert.Num());
@@ -51,10 +55,37 @@ Graph::Graph(int vertex, const std::vector<Vertex>& verts) {
 	for (const auto& vert : this->v) edg += static_cast<int>(vert.Connect().size());
 }
 
-void Graph::addVertex(const Vertex& vert) {
-	v.push_back(vert);
-	vertex = static_cast<int>(v.size());
-	edg += static_cast<int>(vert.Connect().size());
+
+int Graph::findVertexIndex(int num) const {
+	for (int i = 0; i < v.size(); i++)
+		if (v[i].Num() == num) return static_cast<int>(i);
+	return -1;
+}
+
+void Graph::addEdge(int from, int to, double weight, int roadType) {
+	if (weight < 0)
+		throw std::invalid_argument("Вес не может быть отрицательным");
+	if (from == to)
+		throw std::invalid_argument("Петли запрещены");
+
+	int idx = findVertexIndex(from);
+	if (idx < 0)
+		throw std::invalid_argument("Вершины-источника нет в графе");
+
+	double capacity = capacityByType(roadType);
+	//Нормировка по флагу Mode
+	double z = Mode ? weight : weight / capacity;
+
+	v[idx].addEdge(Edge{ to, z, capacity });
+	edg++;
+}
+void Graph::addVertex(int num) {
+	if (num < 0)
+		throw std::invalid_argument("Номер вершины не может быть отрицательным");
+	if (findVertexIndex(num) >= 0)
+		throw std::invalid_argument("Вершина с таким номером уже существует");
+	v.emplace_back(num);
+	vertex++;
 }
 void Graph::sorted() {
 	std::sort(v.begin(), v.end(), num_less);
@@ -72,8 +103,8 @@ void Graph::print() const {
 		std::cout << " -> ";
 		const auto& edges = v.Connect();
 		for (int i = 0; i < edges.size(); i++) {
-			std::cout << edges[i].first << "(" << std::fixed << std::setprecision(2)
-				<< edges[i].second << ")";
+			std::cout << edges[i].to << "(" << std::fixed << std::setprecision(2)
+				<< edges[i].weight << ")";
 			if (i + 1 < edges.size()) std::cout << ", ";
 		}
 		std::cout << "\n";
@@ -89,4 +120,18 @@ bool Graph::test_vertex() const {
 }
 bool Graph::empty() const {
 	return Vert() == 0 || v.empty();
+}
+
+std::vector<std::tuple<int, int, int>> Graph::assignStatuses() const {
+	std::vector<std::tuple<int, int, int>> result;
+	result.reserve(edg);
+
+	for (const auto& vert : v) { //обходим все вершины
+		for (const auto& e : vert.Connect()) { //обходим все исходящие рёбра
+			//вес ребра e.weight - готовый коэффициент z:
+			//нормировка (weight / capacity) была выполнена в addEdge
+			result.emplace_back(vert.Num(), e.to, classifyStatus(e.weight));
+		}
+	}
+	return result;
 }

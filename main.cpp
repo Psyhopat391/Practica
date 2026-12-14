@@ -15,11 +15,18 @@ int main() {
     setlocale(LC_ALL, "Russian");
 
     Graph gr;
-    std::vector<Vertex> tempVert;
 
     std::cout << "=== Создание ориентированного графа ===\n";
     std::cout << "Ввод вершин и исходящих рёбер.\n";
     std::cout << "Для завершения ввода вершин введите -1\n\n";
+
+    bool mode;
+    std::cout << "  Режим работы: ";
+    if (!(std::cin >> mode)) {
+        clearInput();
+        std::cerr << "  Ошибка: режим работы принимается как true или false\n";
+    }
+    gr.setUseIntensityMode(mode); // false = вводим машины/час, true = готовый коэффициент
 
     while (true) {
         int num;
@@ -33,7 +40,7 @@ int main() {
         if (num == -1) break;
 
         try {
-            Vertex v(num);
+            gr.addVertex(num);
 
             std::cout << "  Ввод рёбер из вершины " << num
                 << " (номер соседа и вес). Для окончания введите -1\n";
@@ -55,26 +62,28 @@ int main() {
                     std::cerr << "  Ошибка: вес должен быть числом\n";
                     continue;
                 }
-
+                int roadType;
+                std::cout << "  Статус дороги: ";
+                if (!(std::cin >> roadType)) {
+                    clearInput();
+                    std::cerr << "  Ошибка: статус дороги принимается как целое число\n";
+                    continue;
+                }
                 try {
-                    v.addEdge(to, weight);
+                    gr.addEdge(num, to, weight, roadType);
                 }
                 catch (const std::exception& e) {
                     std::cerr << "  Ошибка: " << e.what() << "\n";
                 }
             }
-
-            tempVert.push_back(v);
-            std::cout << "Вершина " << num << " добавлена\n\n";
         }
         catch (const std::exception& e) {
             std::cerr << "Ошибка: " << e.what() << "\n\n";
         }
     }
 
-    // Формируем граф
+    //Выводим граф
     try {
-        gr = Graph(static_cast<int>(tempVert.size()), tempVert);
         gr.sorted();
         gr.print();
     }
@@ -82,6 +91,12 @@ int main() {
         std::cerr << "Не удалось создать граф: " << e.what() << "\n";
         return 1;
     }
-
+    std::cout << "\n";
+    auto edd = gr.assignStatuses();
+    std::cout << "\n===== Статусы дорог =====\n";
+    for (const auto& [from, to, status] : edd) {
+        std::cout << "Дорога " << from << " -> " << to
+            << ": статус " << status << "\n";
+    }
     return 0;
 }
