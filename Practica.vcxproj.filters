@@ -30,6 +30,9 @@
     <ClCompile Include="test.py">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
+    <ClCompile Include="interface.py">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Graph.h">
