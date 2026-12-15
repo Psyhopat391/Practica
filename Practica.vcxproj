@@ -141,6 +141,9 @@
   <ItemGroup>
     <ClCompile Include="Graph.cpp" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="Graph_wrap.cpp" />
+    <ClCompile Include="setup.py" />
+    <ClCompile Include="test.py" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Graph.h" />
