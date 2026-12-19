@@ -38,7 +38,12 @@ CELL_LON = 1.0
 BASE_DIR = (os.path.dirname(sys.executable) if getattr(sys, "frozen", False)
             else os.path.dirname(os.path.abspath(__file__)))
 CACHE_DIR = os.path.join(BASE_DIR, "roads_cells")          #roads_cells/<код области>/
-REGIONS_FILE = os.path.join(BASE_DIR, "regions.json")      #создаёт build_regions.py
+
+#сначала ищет рядом regions.json, иначе в замороженном виде лежит в _internal (sys._MEIPASS) - туда его
+#кладёт PyInstaller из datas .spec; рядом с .exe его нет
+REGIONS_FILE = (os.path.join(sys._MEIPASS, "regions.json")
+                if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS")
+                else os.path.join(BASE_DIR, "regions.json"))
 
 _regions_cache = None   #ленивый кэш: код -> (юг, запад, север, восток)
 

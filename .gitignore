@@ -7,6 +7,7 @@ x64/
 Debug/
 Release/
 roads_cells/
+dist/
 
 # Файлы Visual Studio
 *.user
