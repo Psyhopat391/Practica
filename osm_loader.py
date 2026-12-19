@@ -3,6 +3,7 @@ import math
 import os
 import re
 import requests
+import sys
 
 OVERPASS_URLS = [
     "https://overpass-api.de/api/interpreter",
@@ -34,7 +35,8 @@ ROAD_TYPE_BY_HIGHWAY = {
 CELL_LAT = 0.5
 CELL_LON = 1.0
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = (os.path.dirname(sys.executable) if getattr(sys, "frozen", False)
+            else os.path.dirname(os.path.abspath(__file__)))
 CACHE_DIR = os.path.join(BASE_DIR, "roads_cells")          #roads_cells/<код области>/
 REGIONS_FILE = os.path.join(BASE_DIR, "regions.json")      #создаёт build_regions.py
 
