@@ -5,7 +5,6 @@ import time
 from collections import Counter
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
-
 import tkintermapview
 import graph_module
 import osm_loader
@@ -13,7 +12,7 @@ import osm_loader
 ROAD_TYPES = {
     1: ("#8D6E63", "Просёлочная"),
     2: ("#1E88E5", "Местная"),
-    3: ("#8E24AA", "Магистрль"),
+    3: ("#8E24AA", "Магистраль"),
     4: ("#212121", "Федеральная трасса"),
 }
 COLOR_UNKNOWN = "#9E9E9E"   #на случай статуса вне 1..4
@@ -112,7 +111,7 @@ class WorkScreen(tk.Frame):
     def __init__(self, parent, app):
         super().__init__(parent, bg="#ECEFF1")
         self.app = app
-        self.roads = {}      #id отрезка -> данные из OSM (+ v_from, v_to)
+        self.roads = {}      #id отрезка -> данные из OSM (+ v_from, v_to, region)
         self.grid_idx = {}   #ячейка сетки -> [(id отрезка, номер сегмента), ...]
         self.by_node = {}    #узел OSM -> [id отрезков, у которых он конец]
         self._groups = {}    #id отрезка -> множество отрезков его дороги (кэш)
@@ -123,7 +122,8 @@ class WorkScreen(tk.Frame):
         self.hover_paths = []     #линии подсветки
         self._vids = {}      #OSM-узел -> компактный номер вершины графа
         self._press = None   #координаты нажатия (отличить клик от перетаскивания)
-        #Загрузка ячеек: key -> "queued" | "done" | (время, текст ошибки)
+        #ИЗМЕНЕНО: кэш ячеек ключится парой (код области, key) - переживает смену области
+        #значение: "queued" | "done" | (время, текст ошибки)
         self.cells = {}
         self._jobs, self._done = queue.Queue(), queue.Queue()
         self._started = False
@@ -194,8 +194,9 @@ class WorkScreen(tk.Frame):
     #работа с регионами
 
     def _select_region(self, name, initial=False):
-    #Смена области: полный сброс состояния и перелёт в её центр.
-    #initial=True - первый выбор при старте, без перелёта (вид и так стоит)
+        #Смена области: стираем ввод, статусы и линии, но оставляем загруженные
+        #дороги и кэш ячеек - они общие для всех областей и переиспользуются.
+        #initial=True - первый выбор при старте, без перелёта (вид и так стоит)
         code_bbox = self._regions.get(name)
         if code_bbox is None:
             return
@@ -205,11 +206,14 @@ class WorkScreen(tk.Frame):
             #первый выбор до создания карты - ничего не стираем и не перелетаем
             return
 
-        #стираем всё, что принадлежало прошлому региону
-        self.map.delete_all_path()          # дороги и подсветка карты
-        self.roads.clear(); self.grid_idx.clear(); self.by_node.clear()
-        self._groups.clear(); self.entries.clear(); self.results.clear()
-        self._vids.clear(); self.cells.clear(); self.paths.clear()
+        #стираем только то, что относится к расчёту прошлой области.
+        #self.roads, self.grid_idx, self.by_node, self._vids, self._groups
+        #и self.cells НЕ трогаем - дороги OSM уникальны глобально, областям
+        #они друг другу мешать не могут, а повторная загрузка ячеек с диска
+        #и повторная индексация занимают заметное время
+        self.map.delete_all_path()          #линии прошлой области и подсветка
+        self.entries.clear(); self.results.clear()
+        self.paths.clear()
         self.hover_paths.clear(); self.hover_group = None
         self._press = None
 
@@ -237,13 +241,15 @@ class WorkScreen(tk.Frame):
             self._clamp_view()
             while not self._done.empty():
                 code, key, roads, error = self._done.get()
-                if code != self.region_code:
-                    continue   #результат прошлой области - выбрасываем (гонка)
+                #результаты принимаем для ЛЮБОЙ области - ячейка,
+                #докачавшаяся после смены области, не теряется, а дороги
+                #пригодятся при возврате в эту область
+                ckey = (code, key)
                 if error is None:
-                    self.cells[key] = "done"
-                    self._add_roads(roads)
+                    self.cells[ckey] = "done"
+                    self._add_roads(code, roads)
                 else:
-                    self.cells[key] = (time.time(), error)
+                    self.cells[ckey] = (time.time(), error)
 
             #ячейки считаются от bbox выбранной области и грузятся
             #только если область выбрана
@@ -252,9 +258,10 @@ class WorkScreen(tk.Frame):
             if cells is not None and len(cells) <= MAX_CELLS:
                 now = time.time()
                 for key in cells:
-                    st = self.cells.get(key)
+                    ckey = (self.region_code, key)   #ключ с кодом области
+                    st = self.cells.get(ckey)
                     if st is None or (isinstance(st, tuple) and now - st[0] > RETRY_AFTER):
-                        self.cells[key] = "queued"
+                        self.cells[ckey] = "queued"
                         self._jobs.put((self.region_code, key))
             self._update_status(cells)
         finally:
@@ -287,8 +294,10 @@ class WorkScreen(tk.Frame):
         elif len(cells) > MAX_CELLS:
             text = "Слишком большой участок — приблизьте карту"
         else:
-            queued = sum(self.cells.get(k) == "queued" for k in cells)
-            failed = [self.cells[k] for k in cells if isinstance(self.cells.get(k), tuple)]
+            #кэш ячеек ключится парой (код области, key)
+            queued = sum(self.cells.get((self.region_code, k)) == "queued" for k in cells)
+            failed = [self.cells[(self.region_code, k)] for k in cells
+                      if isinstance(self.cells.get((self.region_code, k)), tuple)]
             if queued:
                 text = f"Загрузка дорог… осталось участков: {queued}"
             elif failed:
@@ -304,13 +313,14 @@ class WorkScreen(tk.Frame):
         #Номера узлов OSM не влезают в int32 из C++ - нумеруем заново с 0
         return self._vids.setdefault(key, len(self._vids))
 
-    def _add_roads(self, roads):
+    def _add_roads(self, code, roads):
         added = False
         for road in roads:
             rid = road["id"]
             if rid in self.roads:   #отрезок на границе ячеек приходит дважды
                 continue
             added = True
+            road["region"] = code   #область, из которой дорога загружена
             #кэш
             road.setdefault("ref", "")
             road.setdefault("name", "")
@@ -359,7 +369,13 @@ class WorkScreen(tk.Frame):
                     continue
                 neighbors = self.by_node[node]
                 for n in neighbors:
-                    if n not in group and self._linked(cur, self.roads[n], len(neighbors) == 2):
+                    if n in group:
+                        continue
+                    #соседняя область - не склеиваем, статусы считаются
+                    #отдельно по областям
+                    if self.roads[n].get("region") != cur.get("region"):
+                        continue
+                    if self._linked(cur, self.roads[n], len(neighbors) == 2):
                         group.add(n)
                         todo.append(n)
         for m in group:
