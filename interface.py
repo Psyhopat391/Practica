@@ -4,7 +4,7 @@ import threading
 import time
 from collections import Counter
 import tkinter as tk
-from tkinter import messagebox, simpledialog
+from tkinter import ttk, messagebox, simpledialog
 
 import tkintermapview
 import graph_module
@@ -16,16 +16,16 @@ ROAD_TYPES = {
     3: ("#8E24AA", "Магистрль"),
     4: ("#212121", "Федеральная трасса"),
 }
-COLOR_UNKNOWN = "#9E9E9E"   # на случай статуса вне 1..4
-COLOR_FILLED = "#FFB300"    # данные введены, расчёта ещё не было
-COLOR_HOVER = "#00BCD4"     # дорога под курсором
+COLOR_UNKNOWN = "#9E9E9E"   #на случай статуса вне 1..4
+COLOR_FILLED = "#FFB300"    #данные введены, расчёта ещё не было
+COLOR_HOVER = "#00BCD4"     #дорога под курсором
 WIDTH_NORMAL, WIDTH_FILLED, WIDTH_HOVER = 4, 6, 8
 
-MIN_LOAD_ZOOM = 10          # дороги грузятся, только если масштаб не меньше
-MAX_CELLS = 12              # максимум ячеек в кадре
-RETRY_AFTER = 30            # сек до повтора неудавшейся ячейки
-PICK_PX = 6                 # допуск наведения в пикселях
-GRID = 0.02                 # размер ячейки пространственного индекса, градусы
+MIN_LOAD_ZOOM = 10          #дороги грузятся, только если масштаб не меньше
+MAX_CELLS = 12              #максимум ячеек в кадре
+RETRY_AFTER = 30            #сек до повтора неудавшейся ячейки
+PICK_PX = 6                 #допуск наведения в пикселях
+GRID = 0.02                 #размер ячейки пространственного индекса, градусы
 OSM_TILES = "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png"
 BG = "#FAFAFA"
 
@@ -45,7 +45,7 @@ class App(tk.Tk):
         super().__init__()
         self.title("Моделирование транспортных потоков")
         self.geometry("1000x700")
-        # False = ввод машин/час, True = ввод готового коэффициента
+        #False = ввод машин/час, True = ввод готового коэффициента
         self.mode_var = tk.BooleanVar(value=False)
 
         container = tk.Frame(self)
@@ -81,7 +81,6 @@ class MainMenu(tk.Frame):
         ]:
             make_button(buttons, text, color, cmd, width=22, pady=6).pack(pady=12)
 
-
 class SettingsScreen(tk.Frame):
     def __init__(self, parent, app):
         super().__init__(parent, bg=BG)
@@ -98,7 +97,6 @@ class SettingsScreen(tk.Frame):
         make_button(self, "Назад", "#78909C", lambda: app.show(MainMenu),
                     padx=20, pady=6).pack(pady=30)
 
-
 class Legend(tk.Frame):
     def __init__(self, parent):
         super().__init__(parent, bg="white", highlightthickness=1,
@@ -110,26 +108,29 @@ class Legend(tk.Frame):
             tk.Label(self, text=name, font=("Segoe UI", 9), bg="white",
                      fg="#37474F").grid(row=i, column=1, sticky="w")
 
-
 class WorkScreen(tk.Frame):
     def __init__(self, parent, app):
         super().__init__(parent, bg="#ECEFF1")
         self.app = app
-        self.roads = {}      # id отрезка -> данные из OSM (+ v_from, v_to)
-        self.grid_idx = {}   # ячейка сетки -> [(id отрезка, номер сегмента), ...]
-        self.by_node = {}    # узел OSM -> [id отрезков, у которых он конец]
-        self._groups = {}    # id отрезка -> множество отрезков его дороги (кэш)
-        self.entries = {}    # id отрезка -> {"value", "mode", "type"}
-        self.results = {}    # id отрезка -> тип, вернувшийся из C++
-        self.paths = []      # постоянные линии введённых дорог (длинные ломаные, не отрезки)
-        self.hover_group = None   # отрезки дороги под курсором
-        self.hover_paths = []     # линии подсветки
-        self._vids = {}      # OSM-узел -> компактный номер вершины графа
-        self._press = None   # координаты нажатия (отличить клик от перетаскивания)
-        # Загрузка ячеек: key -> "queued" | "done" | (время, текст ошибки)
+        self.roads = {}      #id отрезка -> данные из OSM (+ v_from, v_to)
+        self.grid_idx = {}   #ячейка сетки -> [(id отрезка, номер сегмента), ...]
+        self.by_node = {}    #узел OSM -> [id отрезков, у которых он конец]
+        self._groups = {}    #id отрезка -> множество отрезков его дороги (кэш)
+        self.entries = {}    #id отрезка -> {"value", "mode", "type"}
+        self.results = {}    #id отрезка -> тип, вернувшийся из C++
+        self.paths = []      #постоянные линии введённых дорог (длинные ломаные, не отрезки)
+        self.hover_group = None   #отрезки дороги под курсором
+        self.hover_paths = []     #линии подсветки
+        self._vids = {}      #OSM-узел -> компактный номер вершины графа
+        self._press = None   #координаты нажатия (отличить клик от перетаскивания)
+        #Загрузка ячеек: key -> "queued" | "done" | (время, текст ошибки)
         self.cells = {}
         self._jobs, self._done = queue.Queue(), queue.Queue()
         self._started = False
+
+        self.region_code = None     #код ISO3166-2 выбранного региона, None = не выбран
+        self.region_bbox = None     #(юг, запад, север, восток) выбранного региона
+        self._regions = {}          #имя -> (код, bbox)
 
         self.grid_rowconfigure(1, weight=1)
         self.grid_columnconfigure(0, weight=1)
@@ -138,6 +139,31 @@ class WorkScreen(tk.Frame):
         top.grid(row=0, column=0, sticky="ew", padx=8, pady=6)
         make_button(top, "← В меню", "#78909C", lambda: app.show(MainMenu),
                     padx=12).pack(side="left")
+
+        #Выбор области, приложение оценивает статусы отдельно по областям.
+        try:
+            regions = osm_loader.load_regions()
+        except Exception:
+            regions = []
+        self._regions = {name: (code, tuple(bbox)) for code, name, bbox in regions}
+        self.region_var = tk.StringVar()
+        if regions:
+            self.region_cb = ttk.Combobox(top, textvariable=self.region_var,
+                                          state="readonly", width=42,
+                                          font=("Segoe UI", 10))
+            self.region_cb["values"] = [name for _, name, _ in regions]
+            self.region_cb.current(next((i for i, (_, name, _) in enumerate(regions)
+                                         if name == "Новосибирская область"), 0))
+            self.region_cb.pack(side="left", padx=8)
+            self.region_cb.bind("<<ComboboxSelected>>",
+                                lambda e: self._select_region(e.widget.get()))
+            #выбранный по умолчанию регион сразу активируем
+            self._select_region(self.region_cb.get(), initial=True)
+        else:
+            tk.Label(top, text="regions.json не найден — запустите build_regions.py",
+                     font=("Segoe UI", 10), fg="#C62828",
+                     bg="#ECEFF1").pack(side="left", padx=8)
+
         self.status_var = tk.StringVar()
         tk.Label(top, textvariable=self.status_var, font=("Segoe UI", 10),
                  bg="#ECEFF1", fg="#546E7A").pack(side="left", padx=14)
@@ -148,7 +174,7 @@ class WorkScreen(tk.Frame):
         self.map.pack(fill="both", expand=True)
         self.map.set_tile_server(OSM_TILES, max_zoom=19)
         self.map.min_zoom = 6
-        self.map.set_position(*osm_loader.OBLAST_CENTER)
+        self.map.set_position(55.2, 79.8)   #старт: Новосибирск
         self.map.set_zoom(7)
 
         cv = self.map.canvas
@@ -165,6 +191,33 @@ class WorkScreen(tk.Frame):
         calc.bind("<Leave>", lambda e: calc.config(bg="#90CAF9", fg="#0D47A1"))
         calc.place(relx=1.0, rely=1.0, x=-14, y=-14, anchor="se")
 
+    #работа с регионами
+
+    def _select_region(self, name, initial=False):
+    #Смена области: полный сброс состояния и перелёт в её центр.
+    #initial=True - первый выбор при старте, без перелёта (вид и так стоит)
+        code_bbox = self._regions.get(name)
+        if code_bbox is None:
+            return
+        self.region_code, self.region_bbox = code_bbox
+
+        if initial:
+            #первый выбор до создания карты - ничего не стираем и не перелетаем
+            return
+
+        #стираем всё, что принадлежало прошлому региону
+        self.map.delete_all_path()          # дороги и подсветка карты
+        self.roads.clear(); self.grid_idx.clear(); self.by_node.clear()
+        self._groups.clear(); self.entries.clear(); self.results.clear()
+        self._vids.clear(); self.cells.clear(); self.paths.clear()
+        self.hover_paths.clear(); self.hover_group = None
+        self._press = None
+
+        s, w, n, e = self.region_bbox
+        self.map.set_position((s + n) / 2, (w + e) / 2)
+        self.map.set_zoom(7)
+        self.status_var.set(f"Область: {name} — приблизьте карту для загрузки дорог")
+
     def on_show(self):
         if not self._started:
             self._started = True
@@ -173,37 +226,45 @@ class WorkScreen(tk.Frame):
 
     def _worker(self):
         while True:
-            key = self._jobs.get()
+            code, key = self._jobs.get()
             try:
-                self._done.put((key, osm_loader.load_cell(key), None))
+                self._done.put((code, key, osm_loader.load_cell(code, key), None))
             except Exception as e:
-                self._done.put((key, None, str(e)))
+                self._done.put((code, key, None, str(e)))
 
     def _tick(self):
         try:
             self._clamp_view()
             while not self._done.empty():
-                key, roads, error = self._done.get()
+                code, key, roads, error = self._done.get()
+                if code != self.region_code:
+                    continue   #результат прошлой области - выбрасываем (гонка)
                 if error is None:
                     self.cells[key] = "done"
                     self._add_roads(roads)
                 else:
                     self.cells[key] = (time.time(), error)
 
-            cells = self._visible_cells() if self.map.zoom >= MIN_LOAD_ZOOM else None
+            #ячейки считаются от bbox выбранной области и грузятся
+            #только если область выбрана
+            cells = (self._visible_cells()
+                     if self.region_code and self.map.zoom >= MIN_LOAD_ZOOM else None)
             if cells is not None and len(cells) <= MAX_CELLS:
                 now = time.time()
                 for key in cells:
                     st = self.cells.get(key)
                     if st is None or (isinstance(st, tuple) and now - st[0] > RETRY_AFTER):
                         self.cells[key] = "queued"
-                        self._jobs.put(key)
+                        self._jobs.put((self.region_code, key))
             self._update_status(cells)
         finally:
             self.after(300, self._tick)
 
     def _clamp_view(self):
-        s, w, n, e = osm_loader.OBLAST_BBOX
+        #зажим камеры по bbox выбранной области
+        if not self.region_bbox:
+            return
+        s, w, n, e = self.region_bbox
         lat, lon = self.map.get_position()
         new = (min(max(lat, s), n), min(max(lon, w), e))
         if new != (lat, lon):
@@ -215,13 +276,16 @@ class WorkScreen(tk.Frame):
             return []
         north, west = self.map.convert_canvas_coords_to_decimal_coords(0, 0)
         south, east = self.map.convert_canvas_coords_to_decimal_coords(w, h)
-        return osm_loader.cells_in_bbox(south, west, north, east)
+        #передаём код области - ячейки только внутри её границ
+        return osm_loader.cells_in_bbox(self.region_code, south, west, north, east)
 
     def _update_status(self, cells):
-        if cells is None:
+        if not self.region_code:
+            text = "Выберите область"
+        elif cells is None:
             text = f"Приблизьте карту (масштаб {MIN_LOAD_ZOOM}+), чтобы загрузились дороги"
         elif len(cells) > MAX_CELLS:
-            text = "Слишком большой участок - приблизьте карту"
+            text = "Слишком большой участок — приблизьте карту"
         else:
             queued = sum(self.cells.get(k) == "queued" for k in cells)
             failed = [self.cells[k] for k in cells if isinstance(self.cells.get(k), tuple)]
@@ -237,17 +301,17 @@ class WorkScreen(tk.Frame):
         self.status_var.set(text)
 
     def _vid(self, key):
-        # Номера узлов OSM не влезают в int32 из C++ - нумеруем заново с 0
+        #Номера узлов OSM не влезают в int32 из C++ - нумеруем заново с 0
         return self._vids.setdefault(key, len(self._vids))
 
     def _add_roads(self, roads):
         added = False
         for road in roads:
             rid = road["id"]
-            if rid in self.roads:   # отрезок на границе ячеек приходит дважды
+            if rid in self.roads:   #отрезок на границе ячеек приходит дважды
                 continue
             added = True
-            # кэш мог быть записан старой версией загрузчика
+            #кэш
             road.setdefault("ref", "")
             road.setdefault("name", "")
             road.setdefault("highway", "")
@@ -258,7 +322,7 @@ class WorkScreen(tk.Frame):
 
             a, b = road["from_node"], road["to_node"]
             road["v_from"] = self._vid(("n", a) if a is not None else ("s", rid))
-            # петли в C++ запрещены: кольцо или нет данных - отдельная вершина
+            #петли в C++ запрещены: кольцо или нет данных - отдельная вершина
             road["v_to"] = self._vid(("n", b) if b is not None and b != a else ("e", rid))
             self.roads[rid] = road
 
@@ -280,7 +344,7 @@ class WorkScreen(tk.Frame):
             return True
         if a["name"] and a["name"] == b["name"]:
             return True
-        # безымянные: склеиваем только там, где дорога просто продолжается (в узле два отрезка)
+        #безымянные: склеиваем только там, где дорога просто продолжается (в узле два отрезка)
         return (plain_ok and not (a["refs"] or a["name"] or b["refs"] or b["name"])
                 and a["highway"] == b["highway"])
 
@@ -333,7 +397,7 @@ class WorkScreen(tk.Frame):
 
     def _set_hover(self, rid):
         if rid is not None and self.hover_group is not None and rid in self.hover_group:
-            return   # та же дорога - ничего не перерисовываем
+            return   #та же дорога - ничего не перерисовываем
         for p in self.hover_paths:
             p.delete()
         self.hover_paths, self.hover_group = [], None
@@ -345,9 +409,9 @@ class WorkScreen(tk.Frame):
     def _repaint(self):
         for p in self.paths:
             p.delete()
-        buckets = {}   # (цвет, толщина) -> отрезки
+        buckets = {}   #(цвет, толщина) -> отрезки
         for rid in self.entries:
-            # ИЗМЕНЕНО: цвет по статусу дороги (1..4, по z), вернувшемуся из C++
+            #цвет по статусу дороги (1..4, по z), вернувшемуся из C++
             style = ((ROAD_TYPES.get(self.results[rid], (COLOR_UNKNOWN,))[0], WIDTH_NORMAL)
                      if rid in self.results
                      else (COLOR_FILLED, WIDTH_FILLED))
@@ -360,7 +424,7 @@ class WorkScreen(tk.Frame):
             return None
         lat, lon = self.map.convert_canvas_coords_to_decimal_coords(x, y)
         tol = abs(self.map.convert_canvas_coords_to_decimal_coords(x, y + PICK_PX)[0] - lat)
-        k = math.cos(math.radians(lat))   # градус долготы короче градуса широты
+        k = math.cos(math.radians(lat))   #градус долготы короче градуса широты
         best, best_d = None, tol
         for cy in range(math.floor((lat - tol) / GRID), math.floor((lat + tol) / GRID) + 1):
             for cx in range(math.floor((lon - tol / k) / GRID), math.floor((lon + tol / k) / GRID) + 1):
@@ -373,13 +437,13 @@ class WorkScreen(tk.Frame):
         return best
 
     def _on_motion(self, event):
-        if not event.state & 0x0100:     # не тащим карту
+        if not event.state & 0x0100:     #не тащим карту
             self._set_hover(self._pick(event.x, event.y))
 
     def _on_release(self, event):
         press, self._press = self._press, None
         if press is None or abs(event.x - press[0]) > 4 or abs(event.y - press[1]) > 4:
-            return                        # это было перетаскивание, а не клик
+            return
         rid = self._pick(event.x, event.y)
         if rid is not None:
             self.on_road_click(rid)
@@ -401,10 +465,10 @@ class WorkScreen(tk.Frame):
             return
 
         rtype = Counter(self.roads[m]["road_type"] for m in members).most_common(1)[0][0]
-        for m in members:               # число относится ко всей дороге
+        for m in members:               #число относится ко всей дороге
             self.entries[m] = {"value": value, "mode": mode, "type": rtype}
-            self.results.pop(m, None)   # прошлый результат устарел
-        self._set_hover(None)           # подсветка вернётся при следующем движении мыши
+            self.results.pop(m, None)   #прошлый результат устарел
+        self._set_hover(None)           #подсветка вернётся при следующем движении мыши
         self._repaint()
 
     def calculate(self):
@@ -412,7 +476,7 @@ class WorkScreen(tk.Frame):
             messagebox.showinfo("Расчёт", "Нет данных: нажмите на дорогу и введите значение.")
             return
 
-        # Отрезки, догрузившиеся в уже заполненную дорогу, наследуют её данные
+        #Отрезки, догрузившиеся в уже заполненную дорогу, наследуют её данные
         seen = set()
         for rid in list(self.entries):
             group = self._group(rid)
@@ -421,9 +485,10 @@ class WorkScreen(tk.Frame):
                 for m in group:
                     self.entries.setdefault(m, self.entries[rid])
 
-        # Граф собираем заново: повторный ввод не задваивает рёбра
+        #Граф собираем заново: повторный ввод не задваивает рёбра.
+        #граф содержит только дороги текущей области
         graph = graph_module.Graph()
-        edges = {}   # (from, to) -> [id отрезков в порядке добавления]
+        edges = {}   #(from, to) -> [id отрезков в порядке добавления]
         try:
             for v in sorted({v for rid in self.entries
                              for v in (self.roads[rid]["v_from"], self.roads[rid]["v_to"])}):
@@ -433,16 +498,15 @@ class WorkScreen(tk.Frame):
                 graph.set_use_intensity_mode(e["mode"])
                 graph.add_edge(r["v_from"], r["v_to"], e["value"], e["type"])
                 edges.setdefault((r["v_from"], r["v_to"]), []).append(rid)
-            records = graph.assign_statuses()   # [(from, to, статус, z), ...]
+            records = graph.assign_statuses()   #[(from, to, статус), ...]
         except Exception as exc:
             messagebox.showerror("Ошибка расчёта", str(exc))
             return
 
-        new_results = {edges[(f, t)].pop(0): status for f, t, status, _z in records}
+        new_results = {edges[(f, t)].pop(0): status for f, t, status, *_ in records}
         self.results.update(new_results)
         self._set_hover(None)
         self._repaint()
-
 
 if __name__ == "__main__":
     App().mainloop()

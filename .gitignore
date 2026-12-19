@@ -6,6 +6,7 @@ out/
 x64/
 Debug/
 Release/
+roads_cells/
 
 # Файлы Visual Studio
 *.user
@@ -17,3 +18,4 @@ Release/
 # Системный мусор
 .DS_Store
 Thumbs.db
+__pycache__/

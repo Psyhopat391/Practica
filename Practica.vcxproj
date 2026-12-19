@@ -144,10 +144,14 @@
     <ClCompile Include="Graph_wrap.cpp" />
     <ClCompile Include="setup.py" />
     <ClCompile Include="interface.py" />
+    <ClCompile Include="build_regions.py" />
     <ClCompile Include="test.py" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Graph.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="osm_loader.py" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
