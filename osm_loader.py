@@ -11,17 +11,23 @@ OVERPASS_URLS = [
 ]
 
 #классы дорог, которые тянем
-HIGHWAY_CLASSES = ["motorway", "trunk", "primary", "secondary"]
+HIGHWAY_CLASSES = [
+    "motorway", "trunk", "primary", "secondary",
+    "tertiary", "unclassified", "residential", "track",
+]
 
-#1 - просёлочная, 2 - местная, 3 - трасса, 4 - федеральная
+#0 - просёлочная, 1 - местная, 2 - междугородняя, 3 - магистраль, 4 - федеральная
 ROAD_TYPE_BY_HIGHWAY = {
-    "motorway": 4,
-    "trunk": 4,
-    "primary": 3,
-    "secondary": 2,
-    "tertiary": 2,
-    "unclassified": 1,
-    "track": 1,
+    "motorway": 4,        #автомагистраль
+    "trunk": 4,           #федеральная трасса
+    "primary": 3,         #магистральная улично-дорожная сеть
+    "secondary": 3,       #магистраль
+    "tertiary": 2,        #междугородняя / прочие значимые дороги
+    "unclassified": 1,    #местная (сельские проезды, дороги без категории)
+    "residential": 1,     #местная (городские улицы)
+    "living_street": 1,   #местная (пешеходный приоритет)
+
+    "track": 0,           #просёлочная (грунтовка, лесная/полевая дорога)
 }
 
 #Размер ячейки в градусах (широта x долгота)
@@ -90,8 +96,8 @@ def _parse(data):
             "id": el["id"],
             "highway": hw,
             "name": tags.get("name", ""),
-            "ref": tags.get("ref", ""),   #номер дороги, например "Р-254"
-            "road_type": ROAD_TYPE_BY_HIGHWAY.get(hw, 1),
+            "ref": tags.get("ref", ""),   #номер дороги
+            "road_type": ROAD_TYPE_BY_HIGHWAY.get(hw, 1),   #нет тега - считаем местной
             "from_node": nodes[0] if nodes else None,
             "to_node": nodes[-1] if nodes else None,
             "coords": [(p["lat"], p["lon"]) for p in geom],  #[(lat, lon), ...]

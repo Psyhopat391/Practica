@@ -10,12 +10,13 @@ import graph_module
 import osm_loader
 
 ROAD_TYPES = {
-    1: ("#8D6E63", "Просёлочная"),
-    2: ("#1E88E5", "Местная"),
+    0: ("#4CAF50", "Просёлочная"), 
+    1: ("#8D6E63", "Местная"),
+    2: ("#1E88E5", "Междугородняя"),
     3: ("#8E24AA", "Магистраль"),
     4: ("#212121", "Федеральная трасса"),
 }
-COLOR_UNKNOWN = "#9E9E9E"   #на случай статуса вне 1..4
+COLOR_UNKNOWN = "#9E9E9E"   #на всякий случай, если статус вне 0..4
 COLOR_FILLED = "#FFB300"    #данные введены, расчёта ещё не было
 COLOR_HOVER = "#00BCD4"     #дорога под курсором
 WIDTH_NORMAL, WIDTH_FILLED, WIDTH_HOVER = 4, 6, 8
@@ -427,7 +428,7 @@ class WorkScreen(tk.Frame):
             p.delete()
         buckets = {}   #(цвет, толщина) -> отрезки
         for rid in self.entries:
-            #цвет по статусу дороги (1..4, по z), вернувшемуся из C++
+            #цвет по статусу дороги (0..4, по z), вернувшемуся из C++
             style = ((ROAD_TYPES.get(self.results[rid], (COLOR_UNKNOWN,))[0], WIDTH_NORMAL)
                      if rid in self.results
                      else (COLOR_FILLED, WIDTH_FILLED))
