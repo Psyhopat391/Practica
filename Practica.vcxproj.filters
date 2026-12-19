@@ -18,16 +18,10 @@
     <ClCompile Include="Graph.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
-    <ClCompile Include="main.cpp">
-      <Filter>Исходные файлы</Filter>
-    </ClCompile>
     <ClCompile Include="Graph_wrap.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
     <ClCompile Include="setup.py">
-      <Filter>Исходные файлы</Filter>
-    </ClCompile>
-    <ClCompile Include="test.py">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
     <ClCompile Include="interface.py">
