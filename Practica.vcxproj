@@ -151,6 +151,7 @@
     <ClInclude Include="Graph.h" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="graph_module.cp313-win_amd64.pyd" />
     <None Include="osm_loader.py" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

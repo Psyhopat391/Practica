@@ -16,21 +16,21 @@ PYBIND11_MODULE(graph_module, m) {
 		.def(py::init<int>())
 		.def("num", &Vertex::Num)
 		.def("isolated", &Vertex::isolated)
-		.def("connect", &Vertex::Connect); // список объектов Edge
+		.def("connect", &Vertex::Connect); //список объектов Edge
 
 	py::class_<Graph>(m, "Graph")
 		.def(py::init<>())
-		// Режим нормировки: true - готовый коэффициент, false - машин/час
+		//Режим нормировки: true - готовый коэффициент, false - машин/час
 		.def("set_use_intensity_mode", &Graph::setUseIntensityMode)
 		.def("get_use_intensity_mode", &Graph::getUseIntensityMode)
 		.def("add_vertex", &Graph::addVertex)
-		// roadType: 1-просёлочная, 2-местная, 3-трасса, 4-федеральная,
-		// 0/прочее - вес считается готовым коэффициентом (capacity = 1)
+		//roadType: 0-просёлочная, 1-местная, 2-междугородняя, 3-трасса, 4-федеральная,
+		//прочее - вес считается готовым коэффициентом (capacity = 1)
 		.def("add_edge", &Graph::addEdge)
 		.def("vert", &Graph::Vert)
 		.def("edg", &Graph::Edg)
 		.def("sorted", &Graph::sorted)
 		.def("empty", &Graph::empty)
-		.def("assign_statuses", &Graph::assignStatuses) // [(from, to, статус 0..4), ...]
+		.def("assign_statuses", &Graph::assignStatuses) //[(from, to, статус 0..4), ...]
 		.def("print", &Graph::print);
 }

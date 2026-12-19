@@ -46,5 +46,8 @@
     <None Include="osm_loader.py">
       <Filter>Исходные файлы</Filter>
     </None>
+    <None Include="graph_module.cp313-win_amd64.pyd">
+      <Filter>Исходные файлы</Filter>
+    </None>
   </ItemGroup>
 </Project>
